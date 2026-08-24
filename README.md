@@ -10,7 +10,7 @@
 
 把碎片化的信息变成持续积累、互相链接的知识库
 
-[![version](https://img.shields.io/badge/v3.6.91-图谱安全改名与恢复-E8D5B5?style=flat-square&labelColor=3a3026&color=E8D5B5)](https://github.com/sdyckjq-lab/llm-wiki-skill/releases)
+[![version](https://img.shields.io/badge/v3.6.92-受控健康修复路由-E8D5B5?style=flat-square&labelColor=3a3026&color=E8D5B5)](https://github.com/sdyckjq-lab/llm-wiki-skill/releases)
 [![license](https://img.shields.io/badge/MIT-license-5a6e5c?style=flat-square&labelColor=3a3026)](LICENSE)
 [![platforms](https://img.shields.io/badge/Claude·Codex·OpenClaw·Hermes-多平台-7a96a6?style=flat-square&labelColor=3a3026)]
 
@@ -81,6 +81,7 @@ bash install.sh --platform hermes
 | 🔗 | **结构化 Wiki** | 自动生成实体页、主题页、素材摘要，用 `[[双向链接]]` 互相关联 |
 | 🏷️ | **置信度标注** | EXTRACTED / INFERRED / AMBIGUOUS / UNVERIFIED，一眼看出哪些需要核实 |
 | 🔄 | **智能缓存** | SHA256 去重 + 写入即更新 + 自愈安全网，弱模型也不会漏缓存 |
+| 🧭 | **受控健康修复** | lint 先生成结构化报告；只有页面未收录到 index 才会进入预览、确认、执行、复核的确定性脚本路径，其他问题保持人工决策 |
 | 🧠 | **对话结晶** | 把有价值的对话内容直接沉淀为知识库页面 |
 | 📡 | **自动上下文注入** | SessionStart hook 让 agent 每次会话自动感知知识库 |
 | 📊 | **多格式分析** | 深度报告、对比表、时间线三种综合分析格式 |
@@ -182,7 +183,7 @@ bash install.sh --platform claude --with-optional-adapters
 - **工作台可靠启动** — 正式启动和自动检查走同一套恢复与关闭流程；失败启动不改现有凭证，退出会有序结束持续连接和图谱重建进程并在必要时兜底清理，macOS 与 Linux 检查都会主动阻止真实用户资料读取、临时目录外写入和外网访问
 - **工作台真实浏览器检查** — 使用一次性用户环境、真实前后台、真实端口、HTTP 和事件流验证七类主要流程，并覆盖隔离、取消、断线、繁忙和失败恢复；线上准备、正式检查、清理和诊断各有明确时限，冷启动不会静默挤掉正式检查；外部模型和系统文件夹选择器由测试边界替代，普通启动和正式构建不包含这些替身
 - **工作台统一质量检查** — 本机与 GitHub 运行同一套完整检查；前台不会复用过期结果，失败会清理进程并只短期保留经过清理的虚构测试材料
-- **知识库健康检查** — 脚本检测孤立页面、断链、index 一致性；AI 层面检查矛盾和交叉引用
+- **知识库健康检查与受控修复** — 脚本检测孤立页面、断链、index 一致性；只有漏收录页面会经预览与确认进入确定性修复，AI 层面继续检查矛盾和交叉引用
 - **ingest 隐私自查** — 首次消化素材时提醒检查手机号、API key 等敏感信息
 - **图谱关系词汇表** — 可选的手动标注词汇，让图谱表达更精确
 - **Obsidian 兼容** — 所有内容都是本地 markdown，直接用 Obsidian 打开
