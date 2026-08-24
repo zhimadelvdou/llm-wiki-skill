@@ -1414,6 +1414,7 @@ test_validate_step1_empty_entities_array_passes
 test_validate_step1_rejects_non_object_items
 test_lint_runner_accepts_index_alias_entries
 test_lint_fix_does_not_require_macos_sed_in_place
+bash "$REPO_ROOT/tests/lint-fix-canonical-index.regression-1.sh" || fail "lint-fix canonical index regression failed"
 test_skill_md_ingest_has_confidence_assignment_rules
 test_skill_md_has_crystallize_workflow_and_route
 test_init_creates_synthesis_sessions_subdir
