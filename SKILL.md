@@ -1,6 +1,6 @@
 ---
 name: llm-wiki
-version: 3.6.92
+version: 3.6.93
 author: sdyckjq-lab
 license: MIT
 description: |

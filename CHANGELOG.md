@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.6.93 (2026-08-25)
+
+### 修复
+
+- lint 修复路由在 `lint-fix.sh --dry-run` 自身失败时，会返回带 `lint_fix_preview_failed` 的 `manual-review`，而不是以未分类的错误中止；同一预览生成的 plan ID 只计算一次并复用于确认命令。
+
 ## v3.6.92 (2026-08-25)
 
 ### 新增
