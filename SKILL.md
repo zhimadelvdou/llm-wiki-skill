@@ -1,6 +1,6 @@
 ---
 name: llm-wiki
-version: 3.6.4
+version: 3.6.93
 author: sdyckjq-lab
 license: MIT
 description: |
@@ -650,7 +650,7 @@ bash ${SKILL_DIR}/scripts/adapter-state.sh classify-run <source_id> <exit_code> 
 2. **Step 0：调用脚本做机械检查**（必须先做，不要跳过）：
 
    ```bash
-   bash ${SKILL_DIR}/scripts/lint-runner.sh <wiki_root>
+   bash ${SKILL_DIR}/scripts/lint-runner.sh <wiki_root> --json
    ```
 
    脚本一次读取后统一检查孤立页、index、图片、来源信息和全部 wikilink。明确路径和唯一裸名会按实际页面路径解析；同名页面不会被合并。歧义链接不猜目标、不计入关系，并列出全部候选；“待创建”和真正断链分开报告，代码示例不会被当成链接。
@@ -663,7 +663,25 @@ bash ${SKILL_DIR}/scripts/adapter-state.sh classify-run <source_id> <exit_code> 
 
    严格模式完成报告后，有 `error` 返回 `2`，只有“待创建”等提示仍返回 `0`。可在末尾加 `--json` 获取同一份结构化完整报告。所有这些检查都不会修改知识库 Markdown。
 
-3. **逐项检查**（AI 判断类，脚本做不了）：
+3. **Step 0a：确定性修复路由**
+
+   把 Step 0 的 JSON 交给唯一的 lint 修复路由：
+
+       node ${SKILL_DIR}/scripts/lint-repair-router.js plan <wiki_root> --json
+
+   路由的 route 字段是脚本选择的唯一事实源：
+
+   - route 为 index-repair：只允许补齐文件存在但 index.md 未收录的页面。先展示 automatic_action 中的 preview_output 和 index_unlisted_paths，等待用户明确确认；确认后执行：
+
+         node ${SKILL_DIR}/scripts/lint-repair-router.js apply-index <wiki_root> --plan-id <automatic_action.plan_id> --confirm --json
+
+     apply-index 会先验证 plan_id 仍与已展示的预览一致，再调用 lint-fix.sh，并重新运行机械检查验证 index_unlisted_count 为 0。
+   - route 为 manual-review：保留报告和 manual_findings，向用户说明需要人工决定的修复方向。
+   - route 为 no-action：说明没有可执行的确定性修复。
+
+   lint 的写入路径只包含 index-repair 到 lint-fix.sh。缓存、素材页、删除和图谱脚本继续由各自既有工作流触发，不从 lint 结果选择。
+
+4. **逐项检查**（AI 判断类，脚本做不了）：
 
    **矛盾信息**（阅读相关页面，检查是否有互相矛盾的说法）：
    - 列出发现的矛盾
@@ -681,7 +699,7 @@ bash ${SKILL_DIR}/scripts/adapter-state.sh classify-run <source_id> <exit_code> 
    - 孤立页面 → 建议从哪些相关页面添加 `[[链接]]`
    - 断链 → 建议为哪些概念创建新页面，或改写引用为已有页面
 
-4. **输出报告**（按 `WIKI_LANG` 切换语言，整合 Step 0 脚本输出 + Step 3 AI 判断结果）：
+5. **输出报告**（按 `WIKI_LANG` 切换语言，整合 Step 0 脚本输出 + Step 4 AI 判断结果）：
 
    **zh**：
    ```
@@ -709,7 +727,10 @@ bash ${SKILL_DIR}/scripts/adapter-state.sh classify-run <source_id> <exit_code> 
    ```
    （英文版按「输出语言规则」生成，结构相同。）
 
-5. **询问用户**：要自动修复哪些问题？（按 `WIKI_LANG` 用对应语言提问）
+6. **确认与后续方向**：
+
+   - 有 index-repair 时，只询问用户是否确认执行已展示的预览；明确确认后才使用 apply-index。
+   - 对 manual-review 中的发现，询问用户希望处理哪一类问题；在用户选择前保持只读。
 
 ---
 

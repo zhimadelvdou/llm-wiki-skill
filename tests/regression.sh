@@ -641,6 +641,17 @@ test_skill_md_phase5_lint_mentions_confidence_audit() {
     assert_text_contains "$section" "抽查标注为 EXTRACTED 的条目"
 }
 
+test_skill_md_phase5_lint_has_deterministic_repair_route() {
+    local section
+    section="$(sed -n '/## 工作流 5：lint/,/## 工作流 6：status/p' "$REPO_ROOT/SKILL.md")"
+
+    assert_text_contains "$section" "lint-repair-router.js plan"
+    assert_text_contains "$section" "index-repair"
+    assert_text_contains "$section" "apply-index"
+    assert_text_contains "$section" "--confirm"
+    assert_text_contains "$section" "manual-review"
+}
+
 test_changelog_mentions_wiki_core_upgrades() {
     assert_file_contains "$REPO_ROOT/CHANGELOG.md" "purpose.md"
     assert_file_contains "$REPO_ROOT/CHANGELOG.md" "SessionStart hook"
@@ -1380,6 +1391,7 @@ test_install_registers_and_uninstalls_session_start_hook
 test_platform_entries_mention_hook_and_wiki_context
 test_root_entries_route_skill_maintenance_details
 test_skill_md_phase5_lint_mentions_confidence_audit
+test_skill_md_phase5_lint_has_deterministic_repair_route
 test_changelog_mentions_wiki_core_upgrades
 test_readme_sections
 test_claude_upgrade_companion_source_exists
@@ -1414,6 +1426,7 @@ test_validate_step1_empty_entities_array_passes
 test_validate_step1_rejects_non_object_items
 test_lint_runner_accepts_index_alias_entries
 test_lint_fix_does_not_require_macos_sed_in_place
+bash "$REPO_ROOT/tests/lint-fix-canonical-index.regression-1.sh" || fail "lint-fix canonical index regression failed"
 test_skill_md_ingest_has_confidence_assignment_rules
 test_skill_md_has_crystallize_workflow_and_route
 test_init_creates_synthesis_sessions_subdir
@@ -1783,5 +1796,6 @@ bash "$REPO_ROOT/tests/graph-warning-exit-codes.regression-1.sh" || fail "graph-
 
 # ─── Lint 回归 ────────────────────────────────────────────────────
 bash "$REPO_ROOT/tests/lint-output.regression-1.sh" || fail "lint output regression failed"
+bash "$REPO_ROOT/tests/lint-repair-router.regression-1.sh" || fail "lint repair router regression failed"
 
 echo "All regression checks passed."
