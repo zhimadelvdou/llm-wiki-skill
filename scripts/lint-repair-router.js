@@ -147,7 +147,20 @@ function resolvePreviewTarget(target, expectedPaths) {
 }
 
 function inspectPreview(wikiRoot, expectedPaths) {
-  const output = runCommand("bash", [LINT_FIX, wikiRoot, "--dry-run"]).trim();
+  let output;
+  try {
+    output = runCommand("bash", [LINT_FIX, wikiRoot, "--dry-run"]).trim();
+  } catch (error) {
+    return {
+      output: "",
+      proposed_targets: [],
+      resolved_targets: [],
+      matches_expected: false,
+      preview_failed: true,
+      failure_reason: "lint-fix dry-run failed: " + error.message,
+      mismatch_reason: null
+    };
+  }
   const proposedTargets = [];
   const pattern = /^\s*\[dry-run\] Would add \[\[([^\]]+)\]\] under /gm;
   let match;
@@ -172,6 +185,8 @@ function inspectPreview(wikiRoot, expectedPaths) {
     proposed_targets: proposedTargets,
     resolved_targets: resolvedTargets,
     matches_expected: matchesExpected,
+    preview_failed: false,
+    failure_reason: null,
     mismatch_reason: matchesExpected
       ? null
       : "lint-fix dry-run proposals do not exactly match lint-runner index_unlisted_paths"
@@ -200,10 +215,11 @@ function buildPlan(wikiRoot, report) {
   if (unlistedPaths.length > 0) {
     const preview = inspectPreview(wikiRoot, unlistedPaths);
     if (preview.matches_expected) {
+      const planId = createPlanId(wikiRoot, report, unlistedPaths, preview);
       automaticAction = {
         id: "repair-unlisted-index",
         requires_confirmation: true,
-        plan_id: createPlanId(wikiRoot, report, unlistedPaths, preview),
+        plan_id: planId,
         index_unlisted_paths: unlistedPaths,
         preview_command: ["bash", LINT_FIX, wikiRoot, "--dry-run"],
         preview_output: preview.output,
@@ -213,16 +229,16 @@ function buildPlan(wikiRoot, report) {
           "apply-index",
           wikiRoot,
           "--plan-id",
-          createPlanId(wikiRoot, report, unlistedPaths, preview),
+          planId,
           "--confirm"
         ]
       };
     } else {
       addFinding(
         manualFindings,
-        "lint_fix_preview_mismatch",
+        preview.preview_failed ? "lint_fix_preview_failed" : "lint_fix_preview_mismatch",
         1,
-        preview.mismatch_reason
+        preview.preview_failed ? preview.failure_reason : preview.mismatch_reason
       );
     }
   }
