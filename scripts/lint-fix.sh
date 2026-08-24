@@ -24,12 +24,58 @@ if [ ! -f "$INDEX_FILE" ]; then
 fi
 
 FIXED=0
+PAGE_SUBDIRS=(entities topics sources comparisons synthesis)
+PAGE_NAMES=()
+
+collect_page_names() {
+  local page_dir candidate candidate_name
+
+  for page_dir in "${PAGE_SUBDIRS[@]}"; do
+    for candidate in "$WIKI_DIR"/"$page_dir"/*.md; do
+      [ -f "$candidate" ] || continue
+      candidate_name="${candidate##*/}"
+      PAGE_NAMES+=("${candidate_name%.md}")
+    done
+  done
+}
+
+page_name_is_unique() {
+  local page_name="$1"
+  local candidate_name count=0
+
+  for candidate_name in "${PAGE_NAMES[@]}"; do
+    [ "$candidate_name" = "$page_name" ] || continue
+
+    count=$((count + 1))
+    [ "$count" -le 1 ] || return 1
+  done
+
+  [ "$count" -eq 1 ]
+}
 
 index_has_entry() {
-  local entry="$1"
-  grep -ohE "\[\[[^]]+\]\]" "$INDEX_FILE" 2>/dev/null | \
-    sed -e 's/\[\[//g' -e 's/\]\]//g' -e 's/|.*//' | \
-    grep -Fxq "$entry"
+  local page_target="$1"
+  local page_name="${page_target##*/}"
+  local target
+
+  while IFS= read -r target; do
+    target="${target%%|*}"
+    target="${target%%#*}"
+    target="${target%.md}"
+
+    if [ "$target" = "$page_target" ]; then
+      return 0
+    fi
+
+    if [ "$target" = "$page_name" ] && page_name_is_unique "$page_name"; then
+      return 0
+    fi
+  done < <(
+    grep -ohE "\[\[[^]]+\]\]" "$INDEX_FILE" 2>/dev/null |
+      sed -e 's/\[\[//g' -e 's/\]\]//g'
+  )
+
+  return 1
 }
 
 # Insert a [[link]] entry after the matching section header in index.md.
@@ -79,15 +125,23 @@ echo ""
 # Only adds pages that exist in wiki/ but are not referenced in index.md
 # Skips derived pages (queries/, sessions/)
 echo "--- Checking for unlisted pages ---"
-for _subdir in entities topics sources comparisons synthesis; do
+collect_page_names
+for _subdir in "${PAGE_SUBDIRS[@]}"; do
   for f in "$WIKI_DIR"/$_subdir/*.md; do
     [ -f "$f" ] || continue
-    BASENAME=$(basename "$f" .md)
+    BASENAME="${f##*/}"
+    BASENAME="${BASENAME%.md}"
+    PAGE_TARGET="${f#"$WIKI_ROOT"/}"
+    PAGE_TARGET="${PAGE_TARGET%.md}"
     # Skip derived pages
     case "$f" in
       */queries/*|*/sessions/*) continue ;;
     esac
-    if ! index_has_entry "$BASENAME"; then
+    if ! index_has_entry "$PAGE_TARGET"; then
+      INDEX_ENTRY="$BASENAME"
+      if ! page_name_is_unique "$BASENAME"; then
+        INDEX_ENTRY="${PAGE_TARGET}.md"
+      fi
       SECTION_PATTERN=""
       case "$_subdir" in
         entities) SECTION_PATTERN="实体页|Entities" ;;
@@ -97,10 +151,10 @@ for _subdir in entities topics sources comparisons synthesis; do
         synthesis) SECTION_PATTERN="综合分析|Synthesis" ;;
       esac
       if [ "$DRY_RUN" = true ]; then
-        echo "  [dry-run] Would add [[$BASENAME]] under $_subdir section"
+        echo "  [dry-run] Would add [[$INDEX_ENTRY]] under $_subdir section"
       else
-        insert_under_section "$INDEX_FILE" "$SECTION_PATTERN" "$BASENAME"
-        echo "  Fixed: added [[$BASENAME]] under $_subdir section"
+        insert_under_section "$INDEX_FILE" "$SECTION_PATTERN" "$INDEX_ENTRY"
+        echo "  Fixed: added [[$INDEX_ENTRY]] under $_subdir section"
       fi
       FIXED=$((FIXED + 1))
     fi
