@@ -25,6 +25,9 @@ if (assertion === "index-plan") {
   if (!payload.automatic_action || payload.automatic_action.requires_confirmation !== true) process.exit(1);
   if (typeof payload.automatic_action.plan_id !== "string" || !payload.automatic_action.plan_id.startsWith("sha256:")) process.exit(1);
   if (JSON.stringify(payload.automatic_action.index_unlisted_paths) !== JSON.stringify(["wiki/entities/Lonely.md"])) process.exit(1);
+  const applyCommand = payload.automatic_action.apply_command;
+  const planIdIndex = Array.isArray(applyCommand) ? applyCommand.indexOf("--plan-id") : -1;
+  if (planIdIndex < 0 || applyCommand[planIdIndex + 1] !== payload.automatic_action.plan_id) process.exit(1);
   process.exit(0);
 }
 
@@ -56,6 +59,14 @@ if (assertion === "preview-mismatch") {
   if (payload.route !== "manual-review") process.exit(1);
   if (payload.automatic_action !== null) process.exit(1);
   if (!payload.manual_findings.some((item) => item.code === "lint_fix_preview_mismatch")) process.exit(1);
+  process.exit(0);
+}
+
+if (assertion === "preview-failure") {
+  if (payload.route !== "manual-review") process.exit(1);
+  if (payload.automatic_action !== null) process.exit(1);
+  const finding = payload.manual_findings.find((item) => item.code === "lint_fix_preview_failed");
+  if (!finding || !String(finding.detail || "").includes("forced preview failure")) process.exit(1);
   process.exit(0);
 }
 
@@ -159,6 +170,28 @@ assert_json "$mismatch_plan" "preview-mismatch" \
   || fail "preview mismatch must disable automatic repair"
 if grep -F "Unlisted" "$mismatch_root/index.md" > /dev/null; then
   fail "preview mismatch must not modify index.md"
+fi
+
+failure_repo="$tmp_dir/preview-failure-repo"
+mkdir -p "$failure_repo"
+cp -R "$REPO_ROOT/scripts" "$failure_repo/scripts"
+mkdir -p "$failure_repo/packages/workbench-contracts"
+cp -R "$REPO_ROOT/packages/workbench-contracts/src" "$failure_repo/packages/workbench-contracts/src"
+cp -R "$REPO_ROOT/deps" "$failure_repo/deps"
+printf '#!/bin/bash\nprintf "forced preview failure\\n" >&2\nexit 7\n' \
+  > "$failure_repo/scripts/lint-fix.sh"
+chmod +x "$failure_repo/scripts/lint-fix.sh"
+
+failure_root="$tmp_dir/preview-failure"
+mkdir -p "$failure_root/wiki/entities"
+printf '# Index\n\n## 实体页\n' > "$failure_root/index.md"
+printf '# Unlisted\n' > "$failure_root/wiki/entities/Unlisted.md"
+failure_plan="$(node "$failure_repo/scripts/lint-repair-router.js" plan "$failure_root" --json)" \
+  || fail "router should return a manual plan when preview command fails"
+assert_json "$failure_plan" "preview-failure" \
+  || fail "preview command failure must disable automatic repair"
+if grep -F "Unlisted" "$failure_root/index.md" > /dev/null; then
+  fail "preview command failure must not modify index.md"
 fi
 
 echo "PASS: lint repair router regression"
